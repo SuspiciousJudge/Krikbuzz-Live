@@ -5,7 +5,7 @@ const prisma = new PrismaClient();
 
 async function main() {
   const adminEmail = process.env.ADMIN_EMAIL || 'admin@krikbuzz.com';
-  const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+  const adminPassword = process.env.ADMIN_PASSWORD || 'krikbuzz-admin-dev';
 
   // Upsert admin user
   const passwordHash = await bcrypt.hash(adminPassword, 12);

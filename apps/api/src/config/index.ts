@@ -8,6 +8,6 @@ export const config = {
   aiProvider: (process.env.AI_PROVIDER || 'mock') as 'gemini' | 'mock',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
   adminEmail: process.env.ADMIN_EMAIL || 'admin@krikbuzz.com',
-  adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
+  adminPassword: process.env.ADMIN_PASSWORD || 'krikbuzz-admin-dev',
   corsOrigin: process.env.CORS_ORIGIN || '*',
 };
