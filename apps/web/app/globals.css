@@ -1,0 +1,207 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --kb-bg:         #06091a;
+    --kb-surface:    #0d1326;
+    --kb-panel:      #101a30;
+    --kb-border:     #1c2b48;
+    --kb-text:       #e2e8f7;
+    --kb-muted:      #4a5878;
+    --kb-green:      #16c784;
+    --kb-green-dim:  #0e9b63;
+    --kb-blue:       #4080ff;
+    --kb-amber:      #f59e0b;
+    --kb-red:        #ef4444;
+    --kb-purple:     #a855f7;
+  }
+
+  html {
+    background: var(--kb-bg);
+    color: var(--kb-text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * { box-sizing: border-box; padding: 0; margin: 0; }
+
+  /* Smooth number transitions */
+  .tabular-nums { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+}
+
+@layer components {
+
+  /* ── Buttons ───────────────────────────────────────────── */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-kb-green hover:bg-kb-green-dim active:scale-95
+           text-slate-950 font-bold px-5 py-2.5 rounded-xl
+           transition-all duration-150 disabled:opacity-40 disabled:cursor-not-allowed;
+  }
+
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2
+           bg-kb-panel hover:bg-kb-border border border-kb-border
+           text-kb-text font-medium px-5 py-2.5 rounded-xl
+           transition-all duration-150 disabled:opacity-40;
+  }
+
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-2
+           text-kb-muted hover:text-kb-text hover:bg-white/5
+           font-medium px-3 py-2 rounded-lg
+           transition-all duration-150;
+  }
+
+  /* ── Inputs ────────────────────────────────────────────── */
+  .kb-input {
+    @apply w-full bg-kb-surface border border-kb-border text-kb-text rounded-xl px-4 py-3
+           focus:outline-none focus:ring-2 focus:ring-kb-green/40 focus:border-kb-green/50
+           placeholder:text-kb-muted transition-all duration-150;
+  }
+
+  /* Legacy alias */
+  .input-field { @apply kb-input; }
+
+  /* ── Cards / Panels ────────────────────────────────────── */
+  .kb-card {
+    @apply bg-kb-panel border border-kb-border rounded-2xl p-4;
+  }
+
+  .card { @apply kb-card; }
+
+  .kb-glass {
+    @apply backdrop-blur-md bg-white/5 border border-white/10 rounded-2xl;
+  }
+
+  /* ── Ball dots ─────────────────────────────────────────── */
+  .kb-ball {
+    @apply w-9 h-9 rounded-full flex items-center justify-center
+           text-sm font-bold shrink-0 select-none tabular-nums;
+  }
+
+  /* Legacy alias */
+  .ball-dot { @apply kb-ball; }
+
+  .kb-ball-wicket  { @apply kb-ball bg-red-500/20    text-red-400    ring-1 ring-red-500/40; }
+  .kb-ball-six     { @apply kb-ball bg-purple-500/20 text-purple-400 ring-1 ring-purple-500/40; }
+  .kb-ball-four    { @apply kb-ball bg-blue-500/20   text-blue-400   ring-1 ring-blue-500/40; }
+  .kb-ball-runs    { @apply kb-ball bg-kb-green/15   text-kb-green; }
+  .kb-ball-dot     { @apply kb-ball bg-kb-surface    text-kb-muted; }
+  .kb-ball-extra   { @apply kb-ball bg-amber-500/20  text-amber-400  text-xs ring-1 ring-amber-500/30; }
+
+  /* ── Live badge ─────────────────────────────────────────── */
+  .live-badge {
+    @apply inline-flex items-center gap-1.5 text-kb-green text-xs font-bold uppercase tracking-wider;
+  }
+
+  /* ── Skeleton loader ────────────────────────────────────── */
+  .kb-skeleton {
+    @apply rounded-lg bg-gradient-to-r from-kb-surface via-kb-panel to-kb-surface bg-[length:200%_100%];
+    animation: shimmer 1.6s linear infinite;
+  }
+
+  /* ── Section header ─────────────────────────────────────── */
+  .kb-section-label {
+    @apply text-[10px] font-bold tracking-widest uppercase text-kb-muted;
+  }
+
+  /* ── Stat block ─────────────────────────────────────────── */
+  .kb-stat {
+    @apply flex flex-col items-center gap-0.5;
+  }
+  .kb-stat-val {
+    @apply text-kb-text font-bold tabular-nums text-lg leading-none;
+  }
+  .kb-stat-label {
+    @apply text-kb-muted text-[10px] uppercase tracking-wider font-medium;
+  }
+
+  /* ── Tab bar ────────────────────────────────────────────── */
+  .kb-tab {
+    @apply flex-1 py-3 text-xs font-semibold uppercase tracking-wide
+           text-kb-muted hover:text-kb-text transition-colors whitespace-nowrap
+           border-b-2 border-transparent;
+  }
+  .kb-tab-active {
+    @apply text-kb-green border-kb-green;
+  }
+
+  /* ── Bottom nav (mobile) ────────────────────────────────── */
+  .kb-bottom-nav {
+    @apply fixed bottom-0 left-0 right-0 z-50
+           bg-kb-surface/95 backdrop-blur-md border-t border-kb-border
+           flex items-stretch h-16
+           pb-safe; /* handled via padding-bottom env() */
+  }
+
+  .kb-nav-item {
+    @apply flex-1 flex flex-col items-center justify-center gap-0.5
+           text-kb-muted text-[10px] font-semibold uppercase tracking-wide
+           transition-colors active:scale-95;
+  }
+
+  .kb-nav-item-active {
+    @apply text-kb-green;
+  }
+
+  /* ── Insight pill ───────────────────────────────────────── */
+  .kb-insight {
+    @apply rounded-xl border p-3 space-y-1;
+  }
+  .kb-insight-hot    { @apply bg-orange-500/10 border-orange-500/20; }
+  .kb-insight-cold   { @apply bg-blue-500/10   border-blue-500/20; }
+  .kb-insight-wicket { @apply bg-red-500/10    border-red-500/20; }
+  .kb-insight-boundary { @apply bg-kb-green/10 border-kb-green/20; }
+  .kb-insight-dots   { @apply bg-slate-500/10  border-slate-500/20; }
+
+  /* ── Prediction bucket ──────────────────────────────────── */
+  .kb-bucket {
+    @apply relative rounded-2xl border-2 border-kb-border bg-kb-surface
+           flex flex-col items-center justify-center py-5 gap-1
+           transition-all duration-200 cursor-pointer
+           hover:border-kb-amber/50 hover:bg-kb-amber/5
+           active:scale-95;
+  }
+  .kb-bucket-active {
+    @apply border-kb-amber bg-kb-amber/10 shadow-[0_0_20px_rgba(245,158,11,0.15)];
+  }
+
+  /* ── Momentum bar ───────────────────────────────────────── */
+  .kb-momentum-track {
+    @apply relative h-2 rounded-full overflow-hidden bg-kb-border;
+  }
+  .kb-momentum-fill {
+    @apply absolute left-0 top-0 bottom-0 rounded-full transition-all duration-700;
+  }
+
+  /* ── Leaderboard ────────────────────────────────────────── */
+  .kb-lb-row {
+    @apply flex items-center gap-3 px-4 py-3 rounded-xl transition-colors;
+  }
+  .kb-lb-row-me {
+    @apply bg-kb-amber/10 border border-kb-amber/25;
+  }
+  .kb-lb-row-normal {
+    @apply bg-kb-surface hover:bg-kb-panel;
+  }
+}
+
+/* ── Scrollbar ───────────────────────────────────────────── */
+::-webkit-scrollbar { width: 3px; height: 3px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--kb-border); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: var(--kb-muted); }
+
+/* ── Safe area padding helper ────────────────────────────── */
+.pb-safe { padding-bottom: max(1rem, env(safe-area-inset-bottom, 1rem)); }
+
+/* ── Reduced motion ──────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

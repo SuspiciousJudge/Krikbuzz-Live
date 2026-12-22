@@ -1,0 +1,13 @@
+export const config = {
+  port: parseInt(process.env.PORT || '4000', 10),
+  nodeEnv: process.env.NODE_ENV || 'development',
+  databaseUrl: process.env.DATABASE_URL || '',
+  redisUrl: process.env.REDIS_URL || '',
+  jwtSecret: process.env.JWT_SECRET || 'dev-secret-change-in-prod',
+  jwtExpiresIn: '7d',
+  aiProvider: (process.env.AI_PROVIDER || 'mock') as 'gemini' | 'mock',
+  geminiApiKey: process.env.GEMINI_API_KEY || '',
+  adminEmail: process.env.ADMIN_EMAIL || 'admin@krikbuzz.com',
+  adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
+  corsOrigin: process.env.CORS_ORIGIN || '*',
+};

@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "../../",
+    "outDir": "./dist-test",
+    "paths": {
+      "@krikbuzz/shared": ["../../packages/shared"]
+    }
+  },
+  "include": [
+    "src/**/*",
+    "../../tests/**/*",
+    "../../packages/shared/**/*"
+  ]
+}
