@@ -1,7 +1,7 @@
 'use client';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, createContext, useContext } from 'react';
+import { useState, createContext, useContext, useEffect } from 'react';
 
 // Auth context
 interface AuthUser {
@@ -34,16 +34,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
     defaultOptions: { queries: { staleTime: 30000, retry: 1 } },
   }));
 
-  const [token, setToken] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem('krikbuzz_token');
-  });
+  const [token, setToken] = useState<string | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
 
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const stored = localStorage.getItem('krikbuzz_user');
-    return stored ? JSON.parse(stored) : null;
-  });
+  useEffect(() => {
+    const storedToken = localStorage.getItem('krikbuzz_token');
+    const storedUser = localStorage.getItem('krikbuzz_user');
+    if (storedToken) setToken(storedToken);
+    if (storedUser) setUser(JSON.parse(storedUser));
+  }, []);
 
   const login = (newToken: string, newUser: AuthUser) => {
     setToken(newToken);
