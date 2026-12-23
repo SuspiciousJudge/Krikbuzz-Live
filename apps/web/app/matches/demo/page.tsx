@@ -792,17 +792,22 @@ export default function MatchPage() {
           <div className="flex items-center gap-2">
             <span className="text-xs text-kb-muted hidden sm:block">{user.name}</span>
             {user.role === 'admin' && (
-              <button
-                onClick={handleToggleSimulator}
-                className={`py-1 px-2 text-xs rounded font-semibold transition-colors ${
-                  simRunning
-                    ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
-                    : 'bg-kb-green/20 text-kb-green hover:bg-kb-green/30'
-                }`}
-                title={simRunning ? 'Stop simulator' : 'Start simulator'}
-              >
-                {simRunning ? '⏹ Stop' : '▶ Start'}
-              </button>
+              <>
+                <Link href="/admin" className="py-1 px-2 text-xs rounded font-semibold bg-kb-blue/20 text-kb-blue hover:bg-kb-blue/30 transition-colors">
+                  Admin
+                </Link>
+                <button
+                  onClick={handleToggleSimulator}
+                  className={`py-1 px-2 text-xs rounded font-semibold transition-colors ${
+                    simRunning
+                      ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+                      : 'bg-kb-green/20 text-kb-green hover:bg-kb-green/30'
+                  }`}
+                  title={simRunning ? 'Stop simulator' : 'Start simulator'}
+                >
+                  {simRunning ? '⏹ Stop' : '▶ Start'}
+                </button>
+              </>
             )}
             <button onClick={logout} className="btn-ghost py-1 px-2 text-xs">
               Sign out

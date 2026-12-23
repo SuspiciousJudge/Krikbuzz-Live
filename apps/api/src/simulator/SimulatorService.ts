@@ -253,10 +253,10 @@ export function getSimulatorService(): SimulatorService {
 }
 
 export async function startDemoSimulator(): Promise<void> {
-  // Ensure demo match exists
+  // Ensure demo match exists but do NOT auto-start the simulator
   await prisma.match.upsert({
     where: { id: DEMO_MATCH_ID },
-    update: { status: 'LIVE' },
+    update: {},
     create: {
       id: DEMO_MATCH_ID,
       name: 'India vs Australia',
@@ -266,7 +266,5 @@ export async function startDemoSimulator(): Promise<void> {
       currentInnings: 1,
     },
   });
-
-  const sim = getSimulatorService();
-  sim.startAutoSimulator(DEMO_MATCH_ID);
+  console.log('[Simulator] Demo match ready. Use admin panel to start the simulator.');
 }

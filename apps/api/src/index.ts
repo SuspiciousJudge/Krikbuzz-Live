@@ -52,10 +52,10 @@ async function bootstrap() {
     console.log(`[Server] WebSocket available at ws://localhost:${config.port}/ws`);
   });
 
-  // Start demo simulator after a short delay to allow DB connections to stabilize
+  // Ensure demo match exists but don't auto-start the simulator
   setTimeout(() => {
     startDemoSimulator().catch((err) => {
-      console.error('[Simulator] Failed to start demo:', err);
+      console.error('[Simulator] Failed to init demo match:', err);
     });
   }, 2000);
 

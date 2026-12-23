@@ -32,6 +32,30 @@ router.get('/', async (_req, res, next) => {
   }
 });
 
+// POST /api/matches (admin only) - create a match
+const createMatchSchema = z.object({
+  id: z.string().min(1).max(50).regex(/^[a-z0-9-]+$/, 'ID must be lowercase letters, numbers, hyphens'),
+  name: z.string().min(1).max(100),
+  teamA: z.string().min(1).max(50),
+  teamB: z.string().min(1).max(50),
+});
+
+router.post('/', authenticate, requireRole('admin'), async (req: AuthRequest, res, next) => {
+  try {
+    const body = createMatchSchema.safeParse(req.body);
+    if (!body.success) return next(createError(body.error.errors[0].message, 400));
+    const { id, name, teamA, teamB } = body.data;
+    const existing = await prisma.match.findUnique({ where: { id } });
+    if (existing) return next(createError('Match with this ID already exists', 409));
+    const match = await prisma.match.create({
+      data: { id, name, teamA, teamB, status: 'LIVE', currentInnings: 1 },
+    });
+    return res.status(201).json(match);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 // GET /api/matches/:id
 router.get('/:id', async (req, res, next) => {
   try {
@@ -54,13 +78,15 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
-// GET /api/matches/:id/balls?since=<seq>
+// GET /api/matches/:id/balls?since=<seq>&limit=<n>
 router.get('/:id/balls', async (req, res, next) => {
   try {
     const since = parseInt(req.query.since as string || '0', 10);
+    const limit = Math.min(parseInt(req.query.limit as string || '300', 10), 500);
     const balls = await prisma.ball.findMany({
       where: { matchId: req.params.id, seq: { gt: since } },
       orderBy: { seq: 'asc' },
+      take: limit,
     });
     return res.json({ balls });
   } catch (err) {
