@@ -15,6 +15,7 @@ interface BallData {
   overNumber: number;
   ballNumber: number;
   striker: string;
+  nonStriker: string;
   bowler: string;
   runsBat: number;
   runsExtras: number;
@@ -22,6 +23,7 @@ interface BallData {
   extraType: string | null;
   wicket: boolean;
   wicketType: string | null;
+  playerOut: string | null;
   legalDelivery: boolean;
   scoreAfterRuns: number;
   wicketsAfter: number;
@@ -154,10 +156,30 @@ function Avatar({ name, size = 'sm' }: { name: string; size?: 'sm' | 'md' }) {
   );
 }
 
+// ── Skeleton components ───────────────────────────────────────────────────────
+
+function FeedSkeleton() {
+  return (
+    <div className="space-y-0">
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="flex items-start gap-3 px-4 py-3 border-b border-kb-border/50">
+          <div className="w-9 h-9 rounded-full kb-skeleton shrink-0" />
+          <div className="flex-1 space-y-2 pt-1">
+            <div className="h-3 w-32 kb-skeleton rounded" />
+            <div className="h-3 w-48 kb-skeleton rounded" />
+          </div>
+          <div className="h-4 w-10 kb-skeleton rounded shrink-0" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Main Component ────────────────────────────────────────────────────────────
 
 export default function MatchPage() {
   const { user, token, logout } = useAuth();
+  const [mounted, setMounted] = useState(false);
   const [match, setMatch] = useState<MatchData | null>(null);
   const [balls, setBalls] = useState<BallData[]>([]);
   const [currentOverBalls, setCurrentOverBalls] = useState<BallData[]>([]);
@@ -177,26 +199,30 @@ export default function MatchPage() {
   const [score, setScore] = useState({ runs: 0, wickets: 0 });
   const [scoreFlash, setScoreFlash] = useState<'wicket' | 'six' | 'four' | null>(null);
   const [inningsSummary, setInningsSummary] = useState<{ innings: number; summary: string } | null>(null);
-  const [simRunning, setSimRunning] = useState(true);
+  const [simRunning, setSimRunning] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const feedRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLDivElement>(null);
   const chatRefDesktop = useRef<HTMLDivElement>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  useEffect(() => { setMounted(true); }, []);
+
   // Load initial state
   useEffect(() => {
-    apiFetch<MatchData>('/api/matches/demo').then((m) => {
+    Promise.all([
+      apiFetch<MatchData>('/api/matches/demo'),
+      apiFetch<{ balls: BallData[] }>('/api/matches/demo/balls?since=0'),
+      apiFetch<ChatMsg[]>('/api/matches/demo/chat'),
+      apiFetch<LeaderboardEntry[]>('/api/matches/demo/leaderboard'),
+    ]).then(([m, { balls: b }, chats, lb]) => {
       setMatch(m);
       setScore({ runs: m.currentScore, wickets: m.currentWickets });
-    }).catch(console.error);
-
-    apiFetch<{ balls: BallData[] }>('/api/matches/demo/balls?since=0').then(({ balls: b }) => {
       setBalls(b.reverse());
       updateCurrentOverBalls(b);
-    }).catch(console.error);
-
-    apiFetch<ChatMsg[]>('/api/matches/demo/chat').then(setChatMessages).catch(console.error);
-    apiFetch<LeaderboardEntry[]>('/api/matches/demo/leaderboard').then(setLeaderboard).catch(console.error);
+      setChatMessages(chats);
+      setLeaderboard(lb);
+    }).catch(console.error).finally(() => setInitialLoading(false));
   }, []);
 
   function updateCurrentOverBalls(allBalls: BallData[]) {
@@ -245,9 +271,7 @@ export default function MatchPage() {
 
   const handleInningsSummary = useCallback((msg: { innings: number; summary: string }) => {
     setInningsSummary({ innings: msg.innings, summary: msg.summary });
-    // Clear after 30 seconds
     setTimeout(() => setInningsSummary(null), 30000);
-    // Reset ball feed for new innings
     setBalls([]);
     setCurrentOverBalls([]);
     setScore({ runs: 0, wickets: 0 });
@@ -263,13 +287,23 @@ export default function MatchPage() {
     }
   };
 
-  const { status } = useMatchWebSocket('demo', { onBall: handleBall, onChat: handleChat, onCommentary: handleCommentary, onInningsSummary: handleInningsSummary });
+  const { status } = useMatchWebSocket('demo', {
+    onBall: handleBall,
+    onChat: handleChat,
+    onCommentary: handleCommentary,
+    onInningsSummary: handleInningsSummary,
+  });
 
   // Computed
   const legalBallsCount = useMemo(() => balls.filter((b) => b.legalDelivery).length, [balls]);
   const overs = calculateOvers(legalBallsCount);
   const runRate = calculateRunRate(score.runs, legalBallsCount);
   const latestBall = balls[0] ?? null;
+
+  // Current batter and bowler from latest ball
+  const currentStriker = latestBall?.striker ?? null;
+  const currentNonStriker = latestBall?.nonStriker ?? null;
+  const currentBowler = latestBall?.bowler ?? null;
 
   // Over history: group last 5 overs
   const overHistory = useMemo(() => {
@@ -303,6 +337,8 @@ export default function MatchPage() {
     disconnected: 'Disconnected',
     reconnecting: 'Reconnecting…',
   }[status];
+
+  const isWsLive = status === 'live';
 
   // Send chat
   const sendChat = async () => {
@@ -371,12 +407,19 @@ export default function MatchPage() {
 
   const BallFeed = (
     <div ref={feedRef} className="overflow-y-auto h-full">
-      {balls.length === 0 ? (
-        <div className="flex flex-col items-center justify-center py-20 gap-3 text-kb-muted">
-          <svg className="w-10 h-10 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-            <circle cx="12" cy="12" r="10" /><path d="M8 12h8M12 8v8" strokeLinecap="round" />
-          </svg>
-          <span className="text-sm">Waiting for first ball…</span>
+      {initialLoading ? (
+        <FeedSkeleton />
+      ) : balls.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 gap-4 text-kb-muted">
+          <div className="w-14 h-14 rounded-full border-2 border-dashed border-kb-border flex items-center justify-center">
+            <svg className="w-6 h-6 opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+              <circle cx="12" cy="12" r="10" /><path d="M12 8v4l3 3" strokeLinecap="round" />
+            </svg>
+          </div>
+          <div className="text-center space-y-1">
+            <p className="text-sm font-semibold text-kb-text/60">Waiting for first ball</p>
+            <p className="text-xs">Start the simulator from the admin panel</p>
+          </div>
         </div>
       ) : (
         <div>
@@ -394,6 +437,9 @@ export default function MatchPage() {
                   <span className={`text-xs font-bold ${getEventColor(ball)}`}>{getBallEvent(ball)}</span>
                   {ball.striker && (
                     <span className="text-xs text-kb-muted">{ball.striker}</span>
+                  )}
+                  {ball.wicket && ball.playerOut && (
+                    <span className="text-xs text-red-400 font-semibold">out: {ball.playerOut}</span>
                   )}
                 </div>
                 {ball.commentary ? (
@@ -478,7 +524,6 @@ export default function MatchPage() {
     <div className="p-4 space-y-4 overflow-y-auto">
       {user ? (
         <div className="space-y-4">
-          {/* Over info */}
           <div className="text-center space-y-1 py-2">
             <p className="kb-section-label">Predict next over</p>
             <p className="text-kb-muted text-sm">Over {Math.floor(legalBallsCount / 6) + 1} · How many runs?</p>
@@ -578,7 +623,6 @@ export default function MatchPage() {
           <div className="rounded-xl border border-kb-green/20 bg-kb-green/5 p-4 animate-fade-in">
             <div className="flex items-center gap-1.5 mb-2">
               <span className="text-kb-green text-xs font-bold uppercase tracking-wider">AI Answer</span>
-              <span className="text-[9px] text-kb-muted border border-kb-border rounded px-1 py-0.5">Mock AI</span>
             </div>
             <p className="text-sm text-kb-text leading-relaxed">{askAnswer}</p>
           </div>
@@ -608,7 +652,7 @@ export default function MatchPage() {
 
   const LeaderboardPanel = (
     <div className="p-4 space-y-3 overflow-y-auto">
-      <p className="kb-section-label">Fan Leaderboard</p>
+      <p className="kb-section-label">🏆 Fan Leaderboard</p>
       {leaderboard.length === 0 ? (
         <div className="text-center py-16 space-y-3 text-kb-muted">
           <div className="text-3xl">🏆</div>
@@ -714,7 +758,7 @@ export default function MatchPage() {
 
   const InsightsPanel = insights.length > 0 && (
     <div className="px-4 space-y-2">
-      <p className="kb-section-label">Match pulse</p>
+      <p className="kb-section-label">Match pulse AI</p>
       {insights.map((ins, i) => (
         <div key={i} className={`kb-insight kb-insight-${ins.type}`}>
           <div className="flex items-center gap-1.5">
@@ -772,10 +816,15 @@ export default function MatchPage() {
 
         {/* WS status */}
         <div className="flex items-center gap-1.5">
-          {status === 'live' ? (
+          {isWsLive ? (
             <span className="live-badge gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-kb-green animate-live-pulse" />
               LIVE
+            </span>
+          ) : status === 'disconnected' ? (
+            <span className="text-xs font-semibold text-red-400 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+              Offline
             </span>
           ) : (
             <span className="text-xs font-semibold text-amber-400 flex items-center gap-1">
@@ -787,8 +836,10 @@ export default function MatchPage() {
           )}
         </div>
 
-        {/* User */}
-        {user ? (
+        {/* User — guard with mounted to avoid hydration mismatch */}
+        {!mounted ? (
+          <div className="w-16 h-6 kb-skeleton rounded" />
+        ) : user ? (
           <div className="flex items-center gap-2">
             <span className="text-xs text-kb-muted hidden sm:block">{user.name}</span>
             {user.role === 'admin' && (
@@ -846,7 +897,6 @@ export default function MatchPage() {
           background: 'linear-gradient(180deg, rgba(22,199,132,0.06) 0%, var(--kb-bg) 100%)',
         }}
       >
-        {/* Background radial */}
         <div
           className="absolute inset-0 pointer-events-none"
           style={{
@@ -855,10 +905,17 @@ export default function MatchPage() {
         />
 
         <div className="relative">
-          {/* Match name */}
+          {/* Match name + innings badge */}
           <div className="flex items-center justify-between mb-3">
-            <p className="text-kb-muted text-xs font-medium">{match?.name || 'India T20 Demo'}</p>
-            <span className="text-xs font-semibold text-kb-muted tabular-nums">{overs} ov</span>
+            <p className="text-kb-muted text-xs font-medium">{match?.name || 'India vs Australia'}</p>
+            <div className="flex items-center gap-2">
+              {match && (
+                <span className="text-[10px] font-bold text-kb-blue bg-kb-blue/10 border border-kb-blue/20 rounded px-1.5 py-0.5">
+                  Innings {match.currentInnings}
+                </span>
+              )}
+              <span className="text-xs font-semibold text-kb-muted tabular-nums">{overs} ov</span>
+            </div>
           </div>
 
           {/* Score */}
@@ -884,11 +941,33 @@ export default function MatchPage() {
                 <span className="kb-stat-label">Last ball</span>
               </div>
             )}
-            <div className="kb-stat">
-              <span className="kb-stat-val text-sm">{latestBall?.bowler || '—'}</span>
-              <span className="kb-stat-label">Bowling</span>
-            </div>
+            {latestBall && (
+              <div className="kb-stat">
+                <span className="kb-stat-val text-sm truncate max-w-[100px]">{latestBall.bowler}</span>
+                <span className="kb-stat-label">Bowling</span>
+              </div>
+            )}
           </div>
+
+          {/* Batters row */}
+          {currentStriker && (
+            <div className="flex items-center gap-3 mb-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-kb-green tabular-nums">●</span>
+                <span className="text-xs font-semibold text-kb-text">{currentStriker}</span>
+                <span className="text-[10px] text-kb-muted">striker</span>
+              </div>
+              {currentNonStriker && currentNonStriker !== currentStriker && (
+                <>
+                  <span className="text-kb-border">·</span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold text-kb-muted">{currentNonStriker}</span>
+                    <span className="text-[10px] text-kb-muted">non-striker</span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
           {/* Current over strip */}
           {currentOverBalls.length > 0 && (
@@ -905,7 +984,6 @@ export default function MatchPage() {
                     {getBallLabel(b)}
                   </div>
                 ))}
-                {/* Remaining dots for current over */}
                 {Array.from({ length: Math.max(0, 6 - currentOverBalls.length) }).map((_, i) => (
                   <div
                     key={`empty-${i}`}
@@ -923,7 +1001,6 @@ export default function MatchPage() {
 
       {/* MOBILE layout */}
       <div className="lg:hidden flex-1 min-h-0 overflow-hidden">
-        {/* Mobile: show active tab */}
         <div className="h-full overflow-hidden">
           {activeTab === 'feed' && (
             <div className="h-full">{BallFeed}</div>
@@ -962,7 +1039,6 @@ export default function MatchPage() {
 
         {/* Right: panels */}
         <aside className="h-full flex flex-col overflow-hidden">
-          {/* Right panel tabs */}
           <nav className="flex border-b border-kb-border shrink-0" role="tablist">
             {(['chat', 'predict', 'ask', 'leaderboard'] as RightPanel[]).map((p) => (
               <button

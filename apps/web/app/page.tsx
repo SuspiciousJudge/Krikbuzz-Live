@@ -1,23 +1,61 @@
+'use client';
+
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { apiFetch } from '../lib/api';
+import { calculateOvers, calculateRunRate } from '../../../packages/shared/constants';
+
+interface LiveMatchData {
+  id: string;
+  name: string;
+  status: string;
+  teamA: string;
+  teamB: string;
+  currentScore: number;
+  currentWickets: number;
+  currentInnings: number;
+  currentOver?: number;
+  runRate?: number;
+}
+
+function ScoreSkeleton() {
+  return (
+    <div className="space-y-2 animate-pulse">
+      <div className="h-14 w-40 bg-kb-border/50 rounded-lg mx-auto" />
+      <div className="h-4 w-24 bg-kb-border/40 rounded mx-auto" />
+    </div>
+  );
+}
 
 export default function HomePage() {
+  const [match, setMatch] = useState<LiveMatchData | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    apiFetch<LiveMatchData>('/api/matches/demo')
+      .then(setMatch)
+      .catch(() => setMatch(null))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const overs = match ? calculateOvers(match.currentOver ?? 0) : '0.0';
+  const runRate = match ? calculateRunRate(match.currentScore, match.currentOver ?? 0) : 0;
+
   return (
     <main
       className="min-h-screen flex flex-col items-center justify-center p-6 relative overflow-hidden"
       style={{ background: 'var(--kb-bg)' }}
     >
-      {/* Radial glow behind content */}
+      {/* Background effects */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(ellipse 60% 50% at 50% 40%, rgba(22,199,132,0.07) 0%, transparent 70%)',
+            'radial-gradient(ellipse 70% 60% at 50% 35%, rgba(22,199,132,0.08) 0%, transparent 65%)',
         }}
       />
-
-      {/* Grid texture */}
       <div
-        className="absolute inset-0 pointer-events-none opacity-[0.03]"
+        className="absolute inset-0 pointer-events-none opacity-[0.025]"
         style={{
           backgroundImage:
             'linear-gradient(var(--kb-border) 1px, transparent 1px), linear-gradient(90deg, var(--kb-border) 1px, transparent 1px)',
@@ -25,23 +63,23 @@ export default function HomePage() {
         }}
       />
 
-      <div className="relative z-10 text-center max-w-lg w-full space-y-10">
+      <div className="relative z-10 w-full max-w-sm space-y-8">
 
-        {/* Logo */}
-        <div className="space-y-3">
-          <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-kb-green border border-kb-green/30 bg-kb-green/10 rounded-full px-4 py-1.5">
+        {/* Brand */}
+        <div className="text-center space-y-2">
+          <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-kb-green border border-kb-green/30 bg-kb-green/10 rounded-full px-4 py-1.5 mb-1">
             <span className="w-1.5 h-1.5 rounded-full bg-kb-green animate-live-pulse" />
             Live Now
           </div>
 
           <h1
             className="font-black tracking-tight leading-none"
-            style={{ fontSize: 'clamp(48px, 10vw, 80px)', color: 'var(--kb-text)' }}
+            style={{ fontSize: 'clamp(52px, 14vw, 88px)', color: 'var(--kb-text)' }}
           >
             KRIK<span style={{ color: 'var(--kb-green)' }}>BUZZ</span>
           </h1>
-          <p className="text-kb-muted text-lg font-medium">
-            Real-time cricket — ball by ball
+          <p className="text-kb-muted text-base font-medium tracking-wide">
+            Live cricket. Intelligently.
           </p>
         </div>
 
@@ -50,34 +88,75 @@ export default function HomePage() {
           className="rounded-2xl border border-kb-border overflow-hidden text-left"
           style={{ background: 'var(--kb-panel)' }}
         >
-          <div className="flex items-center justify-between px-4 py-2 border-b border-kb-border">
-            <span className="text-[10px] font-bold tracking-widest uppercase text-kb-muted">Demo Match</span>
+          {/* Card header */}
+          <div className="flex items-center justify-between px-5 py-3 border-b border-kb-border">
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold tracking-widest uppercase text-kb-muted">
+                {match?.name ?? 'India vs Australia'}
+              </span>
+            </div>
             <span className="live-badge">
               <span className="w-1.5 h-1.5 rounded-full bg-kb-green animate-live-pulse" />
               LIVE
             </span>
           </div>
 
-          <div className="px-5 py-5">
-            <p className="text-kb-muted text-xs font-medium mb-1 uppercase tracking-wider">India T20 Demo</p>
-            <div className="flex items-baseline gap-2">
-              <span
-                className="font-black tabular-nums leading-none"
-                style={{ fontSize: 'clamp(40px, 8vw, 56px)', color: 'var(--kb-text)' }}
-              >
-                —/—
-              </span>
-              <span className="text-kb-muted text-sm font-medium">LIVE</span>
-            </div>
-            <p className="text-kb-muted text-xs mt-1">Ball-by-ball · AI Commentary · Predictions</p>
+          {/* Score block */}
+          <div className="px-5 py-5 space-y-3">
+            {loading ? (
+              <ScoreSkeleton />
+            ) : match ? (
+              <>
+                <div className="flex items-end justify-between">
+                  <div>
+                    <p className="text-kb-muted text-[11px] font-semibold uppercase tracking-widest mb-1">
+                      Innings {match.currentInnings}
+                    </p>
+                    <div className="flex items-baseline gap-2">
+                      <span
+                        className="font-black tabular-nums leading-none"
+                        style={{ fontSize: 'clamp(44px, 12vw, 60px)', color: 'var(--kb-text)' }}
+                      >
+                        {match.currentScore}
+                        <span
+                          className="text-kb-muted"
+                          style={{ fontSize: '0.5em' }}
+                        >/{match.currentWickets}</span>
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right space-y-1">
+                    <div>
+                      <span className="text-kb-text font-bold tabular-nums">{overs}</span>
+                      <span className="text-kb-muted text-xs ml-1">ov</span>
+                    </div>
+                    <div>
+                      <span className="text-kb-green font-bold tabular-nums">{runRate.toFixed(2)}</span>
+                      <span className="text-kb-muted text-xs ml-1">rr</span>
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="text-center py-2">
+                <p className="text-kb-muted text-sm">Match data unavailable</p>
+              </div>
+            )}
           </div>
 
+          {/* CTA */}
           <Link
             href="/matches/demo"
             className="flex items-center justify-between px-5 py-4 group transition-colors hover:bg-kb-green/5 border-t border-kb-border"
           >
-            <span className="font-bold text-kb-green text-sm">Watch Live Match</span>
-            <svg className="w-4 h-4 text-kb-green group-hover:translate-x-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+            <span className="font-bold text-kb-green text-sm tracking-wide">Watch Live Match</span>
+            <svg
+              className="w-4 h-4 text-kb-green group-hover:translate-x-0.5 transition-transform"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2.5}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
             </svg>
           </Link>
@@ -110,7 +189,7 @@ export default function HomePage() {
           >
             Sign in
           </Link>
-          <span className="text-kb-border">|</span>
+          <span className="text-kb-border select-none">|</span>
           <Link
             href="/signup"
             className="text-kb-green font-semibold hover:text-kb-green-dim transition-colors"
