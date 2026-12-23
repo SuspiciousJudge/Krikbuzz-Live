@@ -177,6 +177,7 @@ export default function MatchPage() {
   const [score, setScore] = useState({ runs: 0, wickets: 0 });
   const [scoreFlash, setScoreFlash] = useState<'wicket' | 'six' | 'four' | null>(null);
   const [inningsSummary, setInningsSummary] = useState<{ innings: number; summary: string } | null>(null);
+  const [simRunning, setSimRunning] = useState(true);
   const feedRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLDivElement>(null);
   const chatRefDesktop = useRef<HTMLDivElement>(null);
@@ -251,6 +252,16 @@ export default function MatchPage() {
     setCurrentOverBalls([]);
     setScore({ runs: 0, wickets: 0 });
   }, []);
+
+  const handleToggleSimulator = async () => {
+    const action = simRunning ? 'stop' : 'start';
+    try {
+      await apiFetch(`/api/matches/demo/simulator/${action}`, { method: 'POST' });
+      setSimRunning(!simRunning);
+    } catch {
+      // ignore
+    }
+  };
 
   const { status } = useMatchWebSocket('demo', { onBall: handleBall, onChat: handleChat, onCommentary: handleCommentary, onInningsSummary: handleInningsSummary });
 
@@ -721,6 +732,31 @@ export default function MatchPage() {
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--kb-bg)' }}>
 
+      {/* ── FULL-SCREEN FLASH OVERLAY ────────────────────────────────────────── */}
+      {scoreFlash && (
+        <div
+          className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center"
+          style={{
+            background: scoreFlash === 'wicket'
+              ? 'radial-gradient(ellipse at center, rgba(239,68,68,0.25) 0%, transparent 70%)'
+              : scoreFlash === 'six'
+              ? 'radial-gradient(ellipse at center, rgba(168,85,247,0.25) 0%, transparent 70%)'
+              : 'radial-gradient(ellipse at center, rgba(64,128,255,0.2) 0%, transparent 70%)',
+            animation: 'fadeIn 0.1s ease-out',
+          }}
+        >
+          <div
+            className="text-5xl font-black tracking-tight animate-score-pop select-none"
+            style={{
+              color: scoreFlash === 'wicket' ? '#ef4444' : scoreFlash === 'six' ? '#a855f7' : '#4080ff',
+              textShadow: `0 0 40px ${scoreFlash === 'wicket' ? '#ef444480' : scoreFlash === 'six' ? '#a855f780' : '#4080ff80'}`,
+            }}
+          >
+            {scoreFlash === 'wicket' ? '🎯 WICKET!' : scoreFlash === 'six' ? '💥 SIX!' : '⚡ FOUR!'}
+          </div>
+        </div>
+      )}
+
       {/* ── HEADER ──────────────────────────────────────────────────────────── */}
       <header
         className="sticky top-0 z-50 border-b border-kb-border flex items-center justify-between px-4 h-12 shrink-0"
@@ -755,6 +791,19 @@ export default function MatchPage() {
         {user ? (
           <div className="flex items-center gap-2">
             <span className="text-xs text-kb-muted hidden sm:block">{user.name}</span>
+            {user.role === 'admin' && (
+              <button
+                onClick={handleToggleSimulator}
+                className={`py-1 px-2 text-xs rounded font-semibold transition-colors ${
+                  simRunning
+                    ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
+                    : 'bg-kb-green/20 text-kb-green hover:bg-kb-green/30'
+                }`}
+                title={simRunning ? 'Stop simulator' : 'Start simulator'}
+              >
+                {simRunning ? '⏹ Stop' : '▶ Start'}
+              </button>
+            )}
             <button onClick={logout} className="btn-ghost py-1 px-2 text-xs">
               Sign out
             </button>

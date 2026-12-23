@@ -68,7 +68,7 @@ router.get('/:id/balls', async (req, res, next) => {
   }
 });
 
-// POST /api/matches/:id/simulate (admin only)
+// POST /api/matches/:id/simulate (admin only) - manual ball
 router.post('/:id/simulate', authenticate, requireRole('admin'), async (req: AuthRequest, res, next) => {
   try {
     const sim = getSimulatorService();
@@ -78,6 +78,20 @@ router.post('/:id/simulate', authenticate, requireRole('admin'), async (req: Aut
   } catch (err) {
     return next(err);
   }
+});
+
+// POST /api/matches/:id/simulator/stop (admin only)
+router.post('/:id/simulator/stop', authenticate, requireRole('admin'), async (_req: AuthRequest, res) => {
+  const sim = getSimulatorService();
+  sim.stopAutoSimulator();
+  return res.json({ status: 'stopped' });
+});
+
+// POST /api/matches/:id/simulator/start (admin only)
+router.post('/:id/simulator/start', authenticate, requireRole('admin'), async (req: AuthRequest, res) => {
+  const sim = getSimulatorService();
+  sim.startAutoSimulator(req.params.id);
+  return res.json({ status: 'started' });
 });
 
 // GET /api/matches/:id/leaderboard
