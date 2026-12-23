@@ -15,8 +15,6 @@ COPY apps/api ./apps/api
 RUN npm run build --workspace=packages/shared
 RUN npm run db:generate --workspace=apps/api
 RUN npm run build --workspace=apps/api
-# Ensure directory exists even if npm didn't create it
-RUN mkdir -p /app/apps/api/node_modules
 
 FROM node:20-alpine AS runner
 
@@ -25,7 +23,6 @@ RUN apk add --no-cache openssl
 WORKDIR /app
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/apps/api/dist ./dist
-COPY --from=builder /app/apps/api/node_modules ./apps/api/node_modules
 COPY --from=builder /app/apps/api/prisma ./prisma
 COPY --from=builder /app/apps/api/package.json ./package.json
 COPY apps/api/entrypoint.sh ./entrypoint.sh
