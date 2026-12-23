@@ -256,7 +256,7 @@ export default function MatchPage() {
   const handleToggleSimulator = async () => {
     const action = simRunning ? 'stop' : 'start';
     try {
-      await apiFetch(`/api/matches/demo/simulator/${action}`, { method: 'POST' });
+      await apiFetch(`/api/matches/demo/simulator/${action}`, { method: 'POST' }, token);
       setSimRunning(!simRunning);
     } catch {
       // ignore
