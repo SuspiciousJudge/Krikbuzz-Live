@@ -30,8 +30,20 @@ export interface MatchContext {
   recentBalls: Array<{ over: number; ball: number; runs: number; wicket: boolean; commentary: string | null }>;
 }
 
+export interface InningsSummaryContext {
+  innings: number;
+  totalRuns: number;
+  totalWickets: number;
+  overs: number;
+  topScorer: { name: string; runs: number } | null;
+  topBowler: { name: string; wickets: number } | null;
+  highestScoringOver: { overNumber: number; runs: number } | null;
+  boundaries: { fours: number; sixes: number };
+}
+
 export interface AIProvider {
   generateCommentary(input: CommentaryInput): Promise<string>;
   moderateMessage(text: string): Promise<ModerationResult>;
   answerMatchQuestion(question: string, context: MatchContext): Promise<string>;
+  generateInningsSummary(context: InningsSummaryContext): Promise<string>;
 }

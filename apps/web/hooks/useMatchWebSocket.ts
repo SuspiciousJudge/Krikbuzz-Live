@@ -11,6 +11,7 @@ export interface UseMatchWebSocketOptions {
   onChat?: (msg: { message: Record<string, unknown> }) => void;
   onCommentary?: (msg: { seq: number; commentary: string }) => void;
   onScoreboard?: (msg: { scoreboard: Record<string, unknown> }) => void;
+  onInningsSummary?: (msg: { innings: number; summary: string }) => void;
 }
 
 export function useMatchWebSocket(matchId: string, options: UseMatchWebSocketOptions = {}) {
@@ -81,6 +82,11 @@ export function useMatchWebSocket(matchId: string, options: UseMatchWebSocketOpt
 
         if (msg.type === 'scoreboard') {
           optionsRef.current.onScoreboard?.(msg);
+          return;
+        }
+
+        if (msg.type === 'innings_summary') {
+          optionsRef.current.onInningsSummary?.(msg);
           return;
         }
       } catch (err) {

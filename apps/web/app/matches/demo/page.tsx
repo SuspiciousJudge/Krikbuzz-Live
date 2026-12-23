@@ -176,6 +176,7 @@ export default function MatchPage() {
   const [rightPanel, setRightPanel] = useState<RightPanel>('chat');
   const [score, setScore] = useState({ runs: 0, wickets: 0 });
   const [scoreFlash, setScoreFlash] = useState<'wicket' | 'six' | 'four' | null>(null);
+  const [inningsSummary, setInningsSummary] = useState<{ innings: number; summary: string } | null>(null);
   const feedRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLDivElement>(null);
   const chatRefDesktop = useRef<HTMLDivElement>(null);
@@ -241,7 +242,17 @@ export default function MatchPage() {
     );
   }, []);
 
-  const { status } = useMatchWebSocket('demo', { onBall: handleBall, onChat: handleChat, onCommentary: handleCommentary });
+  const handleInningsSummary = useCallback((msg: { innings: number; summary: string }) => {
+    setInningsSummary({ innings: msg.innings, summary: msg.summary });
+    // Clear after 30 seconds
+    setTimeout(() => setInningsSummary(null), 30000);
+    // Reset ball feed for new innings
+    setBalls([]);
+    setCurrentOverBalls([]);
+    setScore({ runs: 0, wickets: 0 });
+  }, []);
+
+  const { status } = useMatchWebSocket('demo', { onBall: handleBall, onChat: handleChat, onCommentary: handleCommentary, onInningsSummary: handleInningsSummary });
 
   // Computed
   const legalBallsCount = useMemo(() => balls.filter((b) => b.legalDelivery).length, [balls]);
@@ -754,6 +765,25 @@ export default function MatchPage() {
           </Link>
         )}
       </header>
+
+      {/* ── INNINGS SUMMARY BANNER ─────────────────────────────────────────── */}
+      {inningsSummary && (
+        <div className="shrink-0 px-4 py-3 border-b border-kb-border animate-slide-up"
+          style={{ background: 'linear-gradient(90deg, rgba(64,128,255,0.12) 0%, rgba(22,199,132,0.08) 100%)' }}>
+          <div className="flex items-start gap-3">
+            <span className="text-xl shrink-0">🏏</span>
+            <div>
+              <p className="text-xs font-bold text-kb-blue uppercase tracking-widest mb-1">Innings {inningsSummary.innings} Complete</p>
+              <p className="text-xs text-kb-text leading-relaxed whitespace-pre-line">{inningsSummary.summary}</p>
+            </div>
+            <button onClick={() => setInningsSummary(null)} className="ml-auto text-kb-muted hover:text-kb-text shrink-0">
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── SCORE HERO ──────────────────────────────────────────────────────── */}
       <section

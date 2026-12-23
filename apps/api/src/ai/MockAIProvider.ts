@@ -1,4 +1,4 @@
-import { AIProvider, CommentaryInput, ModerationResult, MatchContext } from './AIProvider';
+import { AIProvider, CommentaryInput, ModerationResult, MatchContext, InningsSummaryContext } from './AIProvider';
 
 const ABUSIVE_WORDS = ['spam', 'hate', 'abuse', 'idiot', 'stupid', 'damn', 'crap', 'shit', 'fuck', 'ass'];
 
@@ -98,5 +98,14 @@ export class MockAIProvider implements AIProvider {
     }
 
     return "I don't have enough information in the match data to answer that.";
+  }
+
+  async generateInningsSummary(context: InningsSummaryContext): Promise<string> {
+    const highlights = [
+      `Innings ${context.innings} complete: ${context.totalRuns}/${context.totalWickets} in ${context.overs} overs.`,
+      context.topScorer ? `🏏 ${context.topScorer.name} top-scored with ${context.topScorer.runs} runs.` : '🏏 A collective batting effort.',
+      context.highestScoringOver ? `💥 Over ${context.highestScoringOver.overNumber + 1} was the best over with ${context.highestScoringOver.runs} runs.` : '💥 Runs spread evenly across the innings.',
+    ];
+    return highlights.join(' ');
   }
 }

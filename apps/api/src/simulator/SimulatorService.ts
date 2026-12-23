@@ -1,7 +1,12 @@
 import { prisma } from '../config/prisma';
 import { persistAndBroadcastBall, GeneratedBall } from '../services/BallService';
 import { getRedis, isRedisAvailable } from '../config/redis';
+import { getWsHub } from '../websocket/WsHub';
+import { getAIProvider } from '../ai/AIProviderFactory';
 import { SIMULATOR_INTERVAL_MS, SIMULATOR_LOCK_KEY, SIMULATOR_LOCK_TTL_MS, DEMO_MATCH_ID } from '../../../../packages/shared/constants';
+
+const MAX_OVERS = 20;
+const MAX_WICKETS = 10;
 
 // Weighted outcomes for cricket simulation
 const OUTCOMES = [
@@ -108,7 +113,84 @@ class SimulatorService {
     }
 
     await persistAndBroadcastBall(matchId, ballData);
+
+    // Check if innings is over (10 wickets or 20 overs)
+    const inningsOver = state.wickets >= MAX_WICKETS || state.legalBalls >= MAX_OVERS * 6;
+    if (inningsOver) {
+      setImmediate(() => this.handleInningsEnd(matchId, state));
+    }
+
     return ballData;
+  }
+
+  private async handleInningsEnd(matchId: string, state: MatchState): Promise<void> {
+    try {
+      console.log(`[Simulator] Innings ${state.innings} ended. Score: ${state.score}/${state.wickets}`);
+
+      // Gather stats for summary
+      const balls = await prisma.ball.findMany({ where: { matchId, innings: state.innings } });
+      const runsByBatter = new Map<string, number>();
+      const wicketsByBowler = new Map<string, number>();
+      let fours = 0, sixes = 0;
+      const overRuns = new Map<number, number>();
+
+      for (const b of balls) {
+        runsByBatter.set(b.striker, (runsByBatter.get(b.striker) || 0) + b.runsBat);
+        if (b.wicket && b.bowler) wicketsByBowler.set(b.bowler, (wicketsByBowler.get(b.bowler) || 0) + 1);
+        if (b.totalRuns === 4) fours++;
+        if (b.totalRuns === 6) sixes++;
+        overRuns.set(b.overNumber, (overRuns.get(b.overNumber) || 0) + b.totalRuns);
+      }
+
+      const topScorer = [...runsByBatter.entries()].sort((a, b) => b[1] - a[1])[0];
+      const topBowler = [...wicketsByBowler.entries()].sort((a, b) => b[1] - a[1])[0];
+      const highestOver = [...overRuns.entries()].sort((a, b) => b[1] - a[1])[0];
+
+      const ai = getAIProvider();
+      const summary = await ai.generateInningsSummary({
+        innings: state.innings,
+        totalRuns: state.score,
+        totalWickets: state.wickets,
+        overs: Math.floor(state.legalBalls / 6),
+        topScorer: topScorer ? { name: topScorer[0], runs: topScorer[1] } : null,
+        topBowler: topBowler ? { name: topBowler[0], wickets: topBowler[1] } : null,
+        highestScoringOver: highestOver ? { overNumber: highestOver[0], runs: highestOver[1] } : null,
+        boundaries: { fours, sixes },
+      });
+
+      const hub = getWsHub();
+      hub.broadcast(matchId, { type: 'innings_summary', innings: state.innings, summary });
+      console.log(`[Simulator] Innings summary broadcast for innings ${state.innings}`);
+    } catch (err) {
+      console.error('[Simulator] Innings summary error:', err);
+    }
+
+    // Reset state for next innings (loop: after innings 2, restart from innings 1)
+    const nextInnings = state.innings >= 2 ? 1 : state.innings + 1;
+
+    // Reset DB match for new innings
+    await prisma.match.update({
+      where: { id: matchId },
+      data: {
+        currentInnings: nextInnings,
+        currentScore: 0,
+        currentWickets: 0,
+        legalBallsCount: 0,
+      },
+    }).catch(() => {});
+
+    // Reset in-memory state
+    this.matchStates.set(matchId, {
+      innings: nextInnings,
+      legalBalls: 0,
+      score: 0,
+      wickets: 0,
+      currentBatterIdx: 0,
+      nonStrikerIdx: 1,
+      currentBowlerIdx: 0,
+    });
+
+    console.log(`[Simulator] Starting innings ${nextInnings}`);
   }
 
   private pickOutcome() {

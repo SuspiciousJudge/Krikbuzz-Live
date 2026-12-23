@@ -1,5 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { AIProvider, CommentaryInput, ModerationResult, MatchContext } from './AIProvider';
+import { AIProvider, CommentaryInput, ModerationResult, MatchContext, InningsSummaryContext } from './AIProvider';
 import { MockAIProvider } from './MockAIProvider';
 
 export class GeminiProvider implements AIProvider {
@@ -70,6 +70,22 @@ Answer (based ONLY on the provided context):`;
     } catch (err) {
       console.error('[Gemini] Ask error, using fallback:', err instanceof Error ? err.message : err);
       return this.fallback.answerMatchQuestion(question, context);
+    }
+  }
+
+  async generateInningsSummary(context: InningsSummaryContext): Promise<string> {
+    try {
+      const prompt = `You are a cricket summarizer. Write exactly 3 highlights for this completed innings. Use ONLY the data provided. No invented stats.
+
+Innings data: ${JSON.stringify(context)}
+
+Format: 3 bullet points (•), each one sentence. Focus on the most important moments: top scorer, best over, boundaries, wickets.`;
+
+      const result = await this.model.generateContent(prompt);
+      return result.response.text().trim();
+    } catch (err) {
+      console.error('[Gemini] Innings summary error, using fallback:', err instanceof Error ? err.message : err);
+      return this.fallback.generateInningsSummary(context);
     }
   }
 }
