@@ -48,7 +48,7 @@ Rules:
 - Be vivid and exciting for boundaries/wickets, matter-of-fact for dots`;
 
       const user = `Delivery: over ${input.overNumber}.${input.ballNumber}, ${input.striker} vs ${input.bowler}.
-Result: ${input.wicket ? 'WICKET - ' + (input.wicketType ?? 'dismissed') : input.extraType ? input.extraType + ' (' + input.runs + ' run)' : input.runs + ' run(s)'}.
+Result: ${input.wicket ? 'WICKET' : input.extraType ? input.extraType + ' (' + input.runs + ' run)' : input.runs + ' run(s)'}.
 One-sentence commentary:`;
 
       const result = await this.chat(system, user, 60);
