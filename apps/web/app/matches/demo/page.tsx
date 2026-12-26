@@ -181,10 +181,11 @@ function MicButton({ onResult, disabled }: { onResult: (text: string) => void; d
     );
   });
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const start = () => {
     const SpeechRecognitionAPI =
-      (window as Window & { SpeechRecognition?: new () => SpeechRecognition }).SpeechRecognition ||
-      (window as Window & { webkitSpeechRecognition?: new () => SpeechRecognition }).webkitSpeechRecognition;
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
     if (!SpeechRecognitionAPI) return;
 
     const r = new SpeechRecognitionAPI();
@@ -193,7 +194,7 @@ function MicButton({ onResult, disabled }: { onResult: (text: string) => void; d
     r.maxAlternatives = 1;
     setListening(true);
 
-    r.onresult = (evt: SpeechRecognitionEvent) => {
+    r.onresult = (evt: any) => {
       onResult(evt.results[0][0].transcript);
       setListening(false);
     };
