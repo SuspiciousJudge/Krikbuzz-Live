@@ -629,7 +629,7 @@ export default function MatchPage() {
   );
 
   const PredictPanel = (
-    <div className="p-4 space-y-4 overflow-y-auto">
+    <div className="p-4 space-y-4 h-full">
       {user ? (
         <div className="space-y-4">
           <div className="text-center space-y-1 py-2">
@@ -754,7 +754,7 @@ export default function MatchPage() {
   );
 
   const LeaderboardPanel = (
-    <div className="p-4 space-y-3 overflow-y-auto">
+    <div className="p-4 space-y-3 h-full">
       <p className="kb-section-label">🏆 Fan Leaderboard</p>
       {leaderboard.length === 0 ? (
         <div className="text-center py-16 space-y-3 text-kb-muted">
@@ -859,7 +859,7 @@ export default function MatchPage() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="min-h-screen flex flex-col" style={{ background: 'var(--kb-bg)' }}>
+    <div className="flex flex-col overflow-hidden" style={{ height: '100dvh', background: 'var(--kb-bg)' }}>
 
       {/* ── FLASH OVERLAY ───────────────────────────────────────────────────── */}
       {scoreFlash && (
@@ -981,7 +981,7 @@ export default function MatchPage() {
 
       {/* ── SCORE HERO ──────────────────────────────────────────────────────── */}
       <section
-        className="shrink-0 px-4 pt-5 pb-4 border-b border-kb-border relative overflow-hidden"
+        className="shrink-0 px-4 pt-3 pb-3 border-b border-kb-border relative overflow-hidden"
         style={{ background: 'linear-gradient(180deg, rgba(22,199,132,0.06) 0%, var(--kb-bg) 100%)' }}
       >
         <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 80% 60% at 50% -10%, rgba(22,199,132,0.08) 0%, transparent 70%)' }} />
@@ -1000,7 +1000,7 @@ export default function MatchPage() {
 
           <div
             className={`font-black tabular-nums leading-none mb-1 transition-all duration-300 ${scoreColorClass}`}
-            style={{ fontSize: 'clamp(52px, 12vw, 80px)', color: 'var(--kb-text)' }}
+            style={{ fontSize: 'clamp(40px, 11vw, 80px)', color: 'var(--kb-text)' }}
             aria-live="polite"
             aria-atomic="true"
           >
@@ -1008,7 +1008,7 @@ export default function MatchPage() {
             <span className="text-kb-muted" style={{ fontSize: '0.5em' }}>/{score.wickets}</span>
           </div>
 
-          <div className="flex items-center gap-4 mb-3">
+          <div className="flex items-center gap-4 mb-2">
             <div className="kb-stat">
               <span className="kb-stat-val text-sm">{runRate.toFixed(2)}</span>
               <span className="kb-stat-label">Run rate</span>
@@ -1028,7 +1028,7 @@ export default function MatchPage() {
           </div>
 
           {currentStriker && (
-            <div className="flex items-center gap-3 mb-3">
+            <div className="flex items-center gap-3 mb-2">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-kb-green">●</span>
                 <span className="text-xs font-semibold text-kb-text">{currentStriker}</span>
@@ -1073,13 +1073,11 @@ export default function MatchPage() {
 
       {/* MOBILE */}
       <div className="lg:hidden flex-1 min-h-0 overflow-hidden">
-        <div className="h-full overflow-hidden">
-          {activeTab === 'feed' && <div className="h-full">{BallFeed}</div>}
-          {activeTab === 'chat' && <div className="h-full">{ChatPanel(chatRef)}</div>}
-          {activeTab === 'predict' && <div className="overflow-y-auto h-full">{PredictPanel}</div>}
-          {activeTab === 'ask' && <div className="h-full flex flex-col">{AskPanel}</div>}
-          {activeTab === 'leaderboard' && <div className="overflow-y-auto h-full">{LeaderboardPanel}</div>}
-        </div>
+        {activeTab === 'feed' && <div className="h-full">{BallFeed}</div>}
+        {activeTab === 'chat' && <div className="h-full">{ChatPanel(chatRef)}</div>}
+        {activeTab === 'predict' && <div className="overflow-y-auto h-full">{PredictPanel}</div>}
+        {activeTab === 'ask' && <div className="h-full flex flex-col">{AskPanel}</div>}
+        {activeTab === 'leaderboard' && <div className="overflow-y-auto h-full">{LeaderboardPanel}</div>}
       </div>
 
       {/* DESKTOP */}

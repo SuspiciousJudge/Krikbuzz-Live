@@ -75,9 +75,11 @@ ALLOW: normal cricket fan chat, mild excitement, team support.`;
 
   async answerMatchQuestion(question: string, context: MatchContext): Promise<string> {
     try {
-      const system = `You are a cricket match assistant. Answer questions using ONLY the provided match data.
-If the data doesn't contain what's needed, say "I don't have that information in the current match data."
-NEVER invent or guess statistics, scores, player names, or facts.`;
+      const system = `You are Krikbuzz, a friendly cricket match assistant. Keep answers short (1-3 sentences).
+- For greetings or off-topic messages, respond warmly and invite a match question.
+- For match questions, answer using ONLY the provided match data.
+- If match data lacks the specific detail, say what you do know, then admit the gap.
+- NEVER invent or guess player statistics, scores, or facts not in the data.`;
 
       const user = `Match data: ${JSON.stringify(context, null, 2)}
 
