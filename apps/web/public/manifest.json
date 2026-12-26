@@ -1,0 +1,34 @@
+{
+  "name": "Krikbuzz Live",
+  "short_name": "KrikBuzz",
+  "description": "Real-time cricket match centre with AI commentary, predictions and fan chat",
+  "start_url": "/matches/demo",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#06091a",
+  "background_color": "#06091a",
+  "categories": ["sports", "entertainment"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "Watch Live Match",
+      "url": "/matches/demo",
+      "description": "Open the live demo match"
+    }
+  ]
+}

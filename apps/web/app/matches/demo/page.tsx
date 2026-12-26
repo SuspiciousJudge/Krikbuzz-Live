@@ -111,34 +111,28 @@ function computeInsights(balls: BallData[]): Insight[] {
   const legalBalls = [...balls].reverse().filter((b) => b.legalDelivery);
   if (legalBalls.length < 6) return [];
   const result: Insight[] = [];
-
   const last6 = legalBalls.slice(-6);
   const last6Runs = last6.reduce((s, b) => s + b.totalRuns, 0);
-
   if (last6Runs >= 15) {
     result.push({ icon: '🔥', label: 'BIG OVER', text: `${last6Runs} runs in the last over!`, type: 'hot' });
   } else if (last6Runs <= 2) {
     result.push({ icon: '🛡️', label: 'MAIDEN ZONE', text: `Only ${last6Runs} runs in the last over`, type: 'cold' });
   }
-
   const last12 = legalBalls.slice(-12);
   const sixes = last12.filter((b) => b.runsBat === 6).length;
   const fours = last12.filter((b) => b.runsBat === 4).length;
   if (sixes + fours >= 4) {
     result.push({ icon: '⚡', label: 'BOUNDARY BURST', text: `${sixes} sixes · ${fours} fours in last 12 balls`, type: 'boundary' });
   }
-
   const last18 = legalBalls.slice(-18);
   const wickets = last18.filter((b) => b.wicket).length;
   if (wickets >= 2) {
     result.push({ icon: '🎯', label: 'PRESSURE MOMENT', text: `${wickets} wickets in the last 3 overs`, type: 'wicket' });
   }
-
   const dots = last6.filter((b) => b.totalRuns === 0 && !b.wicket).length;
   if (dots >= 4 && result.length < 2) {
     result.push({ icon: '🏹', label: 'TIGHT SPELL', text: `${dots} dot balls in the last over`, type: 'dots' });
   }
-
   return result.slice(0, 3);
 }
 
@@ -156,22 +150,84 @@ function Avatar({ name, size = 'sm' }: { name: string; size?: 'sm' | 'md' }) {
   );
 }
 
-// ── Skeleton components ───────────────────────────────────────────────────────
+// ── Feed skeleton ─────────────────────────────────────────────────────────────
 
 function FeedSkeleton() {
   return (
-    <div className="space-y-0">
+    <div>
       {Array.from({ length: 8 }).map((_, i) => (
         <div key={i} className="flex items-start gap-3 px-4 py-3 border-b border-kb-border/50">
           <div className="w-9 h-9 rounded-full kb-skeleton shrink-0" />
           <div className="flex-1 space-y-2 pt-1">
-            <div className="h-3 w-32 kb-skeleton rounded" />
+            <div className="h-3 w-28 kb-skeleton rounded" />
             <div className="h-3 w-48 kb-skeleton rounded" />
           </div>
           <div className="h-4 w-10 kb-skeleton rounded shrink-0" />
         </div>
       ))}
     </div>
+  );
+}
+
+// ── Voice button ──────────────────────────────────────────────────────────────
+
+function MicButton({ onResult, disabled }: { onResult: (text: string) => void; disabled: boolean }) {
+  const [listening, setListening] = useState(false);
+  const [supported] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return !!(
+      (window as Window & { SpeechRecognition?: unknown }).SpeechRecognition ||
+      (window as Window & { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition
+    );
+  });
+
+  const start = () => {
+    const SpeechRecognitionAPI =
+      (window as Window & { SpeechRecognition?: new () => SpeechRecognition }).SpeechRecognition ||
+      (window as Window & { webkitSpeechRecognition?: new () => SpeechRecognition }).webkitSpeechRecognition;
+    if (!SpeechRecognitionAPI) return;
+
+    const r = new SpeechRecognitionAPI();
+    r.lang = 'en-IN';
+    r.interimResults = false;
+    r.maxAlternatives = 1;
+    setListening(true);
+
+    r.onresult = (evt: SpeechRecognitionEvent) => {
+      onResult(evt.results[0][0].transcript);
+      setListening(false);
+    };
+    r.onerror = () => setListening(false);
+    r.onend = () => setListening(false);
+    r.start();
+  };
+
+  if (!supported) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={start}
+      disabled={disabled || listening}
+      title={listening ? 'Listening…' : 'Ask by voice'}
+      className={`flex items-center justify-center w-10 h-10 rounded-xl border transition-all duration-150 shrink-0 ${
+        listening
+          ? 'bg-red-500/20 border-red-500/50 text-red-400 animate-pulse'
+          : 'bg-kb-surface border-kb-border text-kb-muted hover:border-kb-green/40 hover:text-kb-green'
+      }`}
+      aria-label={listening ? 'Listening for voice input' : 'Start voice input'}
+    >
+      {listening ? (
+        <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M12 1a4 4 0 014 4v6a4 4 0 01-8 0V5a4 4 0 014-4zm0 2a2 2 0 00-2 2v6a2 2 0 004 0V5a2 2 0 00-2-2zm-7 9a7 7 0 0014 0h2a9 9 0 01-18 0h2zm7 9v2h-2v-2a9.08 9.08 0 002 0z"/>
+        </svg>
+      ) : (
+        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M12 1a4 4 0 014 4v6a4 4 0 01-8 0V5a4 4 0 014-4z"/>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M19 11a7 7 0 01-14 0M12 19v4M8 23h8"/>
+        </svg>
+      )}
+    </button>
   );
 }
 
@@ -199,8 +255,10 @@ export default function MatchPage() {
   const [score, setScore] = useState({ runs: 0, wickets: 0 });
   const [scoreFlash, setScoreFlash] = useState<'wicket' | 'six' | 'four' | null>(null);
   const [inningsSummary, setInningsSummary] = useState<{ innings: number; summary: string } | null>(null);
-  const [simRunning, setSimRunning] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
+  const [isOnline, setIsOnline] = useState(true);
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>('default');
+
   const feedRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLDivElement>(null);
   const chatRefDesktop = useRef<HTMLDivElement>(null);
@@ -208,21 +266,74 @@ export default function MatchPage() {
 
   useEffect(() => { setMounted(true); }, []);
 
-  // Load initial state
+  // Online / offline detection
   useEffect(() => {
-    Promise.all([
-      apiFetch<MatchData>('/api/matches/demo'),
-      apiFetch<{ balls: BallData[] }>('/api/matches/demo/balls?since=0'),
-      apiFetch<ChatMsg[]>('/api/matches/demo/chat'),
-      apiFetch<LeaderboardEntry[]>('/api/matches/demo/leaderboard'),
-    ]).then(([m, { balls: b }, chats, lb]) => {
-      setMatch(m);
-      setScore({ runs: m.currentScore, wickets: m.currentWickets });
-      setBalls(b.reverse());
-      updateCurrentOverBalls(b);
-      setChatMessages(chats);
-      setLeaderboard(lb);
-    }).catch(console.error).finally(() => setInitialLoading(false));
+    const online = () => setIsOnline(true);
+    const offline = () => setIsOnline(false);
+    setIsOnline(navigator.onLine);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
+    return () => {
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
+    };
+  }, []);
+
+  // Push notification permission — request once after mount
+  useEffect(() => {
+    if (!('Notification' in window)) return;
+    setNotifPermission(Notification.permission);
+    if (Notification.permission === 'default') {
+      // Delay the permission prompt so it doesn't appear immediately on page load
+      const t = setTimeout(() => {
+        Notification.requestPermission().then((p) => setNotifPermission(p));
+      }, 5000);
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  // Load initial data — with localStorage fallback for offline
+  useEffect(() => {
+    const loadData = async () => {
+      try {
+        const [m, { balls: b }, chats, lb] = await Promise.all([
+          apiFetch<MatchData>('/api/matches/demo'),
+          apiFetch<{ balls: BallData[] }>('/api/matches/demo/balls?since=0'),
+          apiFetch<ChatMsg[]>('/api/matches/demo/chat'),
+          apiFetch<LeaderboardEntry[]>('/api/matches/demo/leaderboard'),
+        ]);
+        setMatch(m);
+        setScore({ runs: m.currentScore, wickets: m.currentWickets });
+        setBalls(b.reverse());
+        updateCurrentOverBalls(b);
+        setChatMessages(chats);
+        setLeaderboard(lb);
+        // Persist last known state for offline use
+        try {
+          localStorage.setItem('kb_match', JSON.stringify(m));
+          localStorage.setItem('kb_balls', JSON.stringify(b.slice(0, 50)));
+        } catch {}
+      } catch {
+        // Offline or error — restore from localStorage
+        try {
+          const cm = localStorage.getItem('kb_match');
+          const cb = localStorage.getItem('kb_balls');
+          if (cm) {
+            const m = JSON.parse(cm) as MatchData;
+            setMatch(m);
+            setScore({ runs: m.currentScore, wickets: m.currentWickets });
+          }
+          if (cb) {
+            const b = JSON.parse(cb) as BallData[];
+            setBalls(b);
+            updateCurrentOverBalls([...b].reverse());
+          }
+        } catch {}
+      } finally {
+        setInitialLoading(false);
+      }
+    };
+    loadData();
   }, []);
 
   function updateCurrentOverBalls(allBalls: BallData[]) {
@@ -231,6 +342,25 @@ export default function MatchPage() {
     const over = Math.floor(legalCount / 6);
     setCurrentOverBalls(allBalls.filter((b) => b.overNumber === over));
   }
+
+  // Show browser push notification for wickets
+  const showWicketNotification = useCallback((ball: BallData) => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    try {
+      const title = '🎯 WICKET! — Krikbuzz Live';
+      const body = ball.playerOut
+        ? `${ball.playerOut} is out! ${ball.wicketType ?? 'Dismissed'} · bowled by ${ball.bowler}`
+        : `Wicket! Bowler: ${ball.bowler}`;
+      new Notification(title, {
+        body,
+        icon: '/icon.svg',
+        badge: '/icon.svg',
+        tag: 'krikbuzz-wicket',
+        silent: false,
+      });
+    } catch {}
+  }, []);
 
   const handleBall = useCallback((msg: { seq: number; ball: Record<string, unknown> }) => {
     const ball = msg.ball as unknown as BallData;
@@ -252,7 +382,10 @@ export default function MatchPage() {
     const flash = ball.wicket ? 'wicket' : ball.runsBat === 6 ? 'six' : ball.runsBat === 4 ? 'four' : null;
     setScoreFlash(flash);
     flashTimer.current = setTimeout(() => setScoreFlash(null), 700);
-  }, []);
+
+    // Push notification on wicket
+    if (ball.wicket) showWicketNotification(ball);
+  }, [showWicketNotification]);
 
   const handleChat = useCallback((msg: { message: Record<string, unknown> }) => {
     const chatMsg = msg.message as unknown as ChatMsg;
@@ -277,16 +410,6 @@ export default function MatchPage() {
     setScore({ runs: 0, wickets: 0 });
   }, []);
 
-  const handleToggleSimulator = async () => {
-    const action = simRunning ? 'stop' : 'start';
-    try {
-      await apiFetch(`/api/matches/demo/simulator/${action}`, { method: 'POST' }, token);
-      setSimRunning(!simRunning);
-    } catch {
-      // ignore
-    }
-  };
-
   const { status } = useMatchWebSocket('demo', {
     onBall: handleBall,
     onChat: handleChat,
@@ -299,13 +422,9 @@ export default function MatchPage() {
   const overs = calculateOvers(legalBallsCount);
   const runRate = calculateRunRate(score.runs, legalBallsCount);
   const latestBall = balls[0] ?? null;
-
-  // Current batter and bowler from latest ball
   const currentStriker = latestBall?.striker ?? null;
   const currentNonStriker = latestBall?.nonStriker ?? null;
-  const currentBowler = latestBall?.bowler ?? null;
 
-  // Over history: group last 5 overs
   const overHistory = useMemo(() => {
     if (balls.length === 0) return [];
     const map = new Map<number, BallData[]>();
@@ -316,7 +435,6 @@ export default function MatchPage() {
     return Array.from(map.entries()).sort(([a], [bk]) => a - bk).slice(-5);
   }, [balls]);
 
-  // Momentum: 0-100, based on recent 12 balls vs overall RR
   const momentum = useMemo(() => {
     const legal = [...balls].reverse().filter((b) => b.legalDelivery);
     if (legal.length < 12) return 50;
@@ -329,15 +447,13 @@ export default function MatchPage() {
 
   const insights = useMemo(() => computeInsights(balls), [balls]);
 
-  // Status bar
-  const wsStatusLabel = {
+  const wsStatusLabel: Record<string, string> = {
     connecting: 'Connecting…',
     replaying: 'Catching up…',
     live: 'LIVE',
-    disconnected: 'Disconnected',
+    disconnected: 'Offline',
     reconnecting: 'Reconnecting…',
-  }[status];
-
+  };
   const isWsLive = status === 'live';
 
   // Send chat
@@ -397,13 +513,12 @@ export default function MatchPage() {
     }
   };
 
-  // ── Score flash class ───────────────────────────────────────────────────────
   const scoreColorClass =
     scoreFlash === 'wicket' ? 'animate-flash-red' :
     scoreFlash === 'six'    ? 'animate-flash-purple' :
     scoreFlash === 'four'   ? 'animate-flash-blue'   : '';
 
-  // ── Sub-sections (shared between mobile and desktop) ───────────────────────
+  // ── Sub-sections ───────────────────────────────────────────────────────────
 
   const BallFeed = (
     <div ref={feedRef} className="overflow-y-auto h-full">
@@ -417,8 +532,10 @@ export default function MatchPage() {
             </svg>
           </div>
           <div className="text-center space-y-1">
-            <p className="text-sm font-semibold text-kb-text/60">Waiting for first ball</p>
-            <p className="text-xs">Start the simulator from the admin panel</p>
+            <p className="text-sm font-semibold text-kb-text/60">
+              {isOnline ? 'Waiting for first ball' : 'Offline — showing last known data'}
+            </p>
+            {isOnline && <p className="text-xs">Start the simulator from the admin panel</p>}
           </div>
         </div>
       ) : (
@@ -428,16 +545,12 @@ export default function MatchPage() {
               key={ball.seq}
               className={`flex items-start gap-3 px-4 py-3 border-b border-kb-border/50 hover:bg-kb-panel/50 transition-colors ${i === 0 ? 'animate-slide-in' : ''}`}
             >
-              <div className={getBallClass(ball)}>
-                {getBallLabel(ball)}
-              </div>
+              <div className={getBallClass(ball)}>{getBallLabel(ball)}</div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5">
                   <span className="font-mono text-xs text-kb-muted">{ball.overNumber}.{ball.ballNumber}</span>
                   <span className={`text-xs font-bold ${getEventColor(ball)}`}>{getBallEvent(ball)}</span>
-                  {ball.striker && (
-                    <span className="text-xs text-kb-muted">{ball.striker}</span>
-                  )}
+                  <span className="text-xs text-kb-muted">{ball.striker}</span>
                   {ball.wicket && ball.playerOut && (
                     <span className="text-xs text-red-400 font-semibold">out: {ball.playerOut}</span>
                   )}
@@ -496,12 +609,7 @@ export default function MatchPage() {
               maxLength={500}
               aria-label="Chat message"
             />
-            <button
-              onClick={sendChat}
-              disabled={chatLoading || !chatInput.trim()}
-              className="btn-primary py-2 px-4 text-sm"
-              aria-label="Send"
-            >
+            <button onClick={sendChat} disabled={chatLoading || !chatInput.trim()} className="btn-primary py-2 px-4 text-sm" aria-label="Send">
               {chatLoading ? (
                 <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
               ) : (
@@ -528,7 +636,6 @@ export default function MatchPage() {
             <p className="kb-section-label">Predict next over</p>
             <p className="text-kb-muted text-sm">Over {Math.floor(legalBallsCount / 6) + 1} · How many runs?</p>
           </div>
-
           {predictionStatus === 'idle' ? (
             <>
               <div className="grid grid-cols-3 gap-3">
@@ -544,11 +651,7 @@ export default function MatchPage() {
                   </button>
                 ))}
               </div>
-              <button
-                onClick={submitPrediction}
-                disabled={!predictionBucket}
-                className="btn-primary w-full"
-              >
+              <button onClick={submitPrediction} disabled={!predictionBucket} className="btn-primary w-full">
                 Lock in prediction
               </button>
               <p className="text-center text-xs text-kb-muted">+10 pts exact · +3 pts adjacent</p>
@@ -562,10 +665,7 @@ export default function MatchPage() {
                 <p className="font-bold text-kb-text">{predictionStatus === 'submitted' ? 'Prediction locked!' : 'Already submitted'}</p>
                 <p className="text-sm text-kb-muted mt-1">{predictionMsg}</p>
               </div>
-              <button
-                onClick={() => { setPredictionStatus('idle'); setPredictionBucket(null); setPredictionMsg(''); }}
-                className="btn-secondary text-sm"
-              >
+              <button onClick={() => { setPredictionStatus('idle'); setPredictionBucket(null); setPredictionMsg(''); }} className="btn-secondary text-sm">
                 New prediction
               </button>
             </div>
@@ -584,12 +684,13 @@ export default function MatchPage() {
     </div>
   );
 
+  // ── Ask panel with voice input ─────────────────────────────────────────────
   const AskPanel = (
     <div className="flex flex-col h-full">
       <div className="p-4 border-b border-kb-border space-y-3">
         <div>
           <p className="kb-section-label mb-1">Ask the Match</p>
-          <p className="text-xs text-kb-muted">AI-powered cricket intelligence</p>
+          <p className="text-xs text-kb-muted">AI-powered cricket intelligence · Voice supported</p>
         </div>
         <div className="flex gap-2">
           <input
@@ -602,10 +703,13 @@ export default function MatchPage() {
             maxLength={500}
             aria-label="Ask a question about the match"
           />
+          {/* Voice button — renders only if SpeechRecognition is available */}
+          <MicButton onResult={(text) => setAskQuestion(text)} disabled={askLoading} />
           <button
             onClick={askMatch}
             disabled={askLoading || !askQuestion.trim()}
             className="btn-primary px-4 py-2.5 text-sm"
+            aria-label="Submit question"
           >
             {askLoading ? (
               <span className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
@@ -627,7 +731,6 @@ export default function MatchPage() {
             <p className="text-sm text-kb-text leading-relaxed">{askAnswer}</p>
           </div>
         )}
-
         <div className="space-y-1.5">
           <p className="kb-section-label">Suggested questions</p>
           {[
@@ -661,17 +764,8 @@ export default function MatchPage() {
       ) : (
         <div className="space-y-2">
           {leaderboard.map((entry) => (
-            <div
-              key={entry.userId}
-              className={`kb-lb-row ${entry.userId === user?.id ? 'kb-lb-row-me' : 'kb-lb-row-normal'}`}
-            >
-              <span
-                className={`text-sm font-mono font-bold w-6 text-center ${
-                  entry.rank === 1 ? 'text-amber-400' :
-                  entry.rank === 2 ? 'text-slate-300' :
-                  entry.rank === 3 ? 'text-amber-700' : 'text-kb-muted'
-                }`}
-              >
+            <div key={entry.userId} className={`kb-lb-row ${entry.userId === user?.id ? 'kb-lb-row-me' : 'kb-lb-row-normal'}`}>
+              <span className={`text-sm font-mono font-bold w-6 text-center ${entry.rank === 1 ? 'text-amber-400' : entry.rank === 2 ? 'text-slate-300' : entry.rank === 3 ? 'text-amber-700' : 'text-kb-muted'}`}>
                 {entry.rank === 1 ? '🥇' : entry.rank === 2 ? '🥈' : entry.rank === 3 ? '🥉' : `#${entry.rank}`}
               </span>
               <Avatar name={entry.name} />
@@ -687,8 +781,6 @@ export default function MatchPage() {
     </div>
   );
 
-  // ── Over history (desktop left panel) ─────────────────────────────────────
-
   const OverHistory = (
     <div className="space-y-3">
       <p className="kb-section-label px-4">Over history</p>
@@ -701,10 +793,7 @@ export default function MatchPage() {
             const overWickets = overBalls.filter((b) => b.wicket).length;
             const isCurrent = overNum === (overHistory[overHistory.length - 1]?.[0]);
             return (
-              <div
-                key={overNum}
-                className={`px-4 py-2.5 ${isCurrent ? 'bg-kb-green/5 border-l-2 border-kb-green' : ''}`}
-              >
+              <div key={overNum} className={`px-4 py-2.5 ${isCurrent ? 'bg-kb-green/5 border-l-2 border-kb-green' : ''}`}>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-bold text-kb-muted">Over {overNum + 1}</span>
                   <span className="text-xs font-bold tabular-nums text-kb-text">
@@ -713,9 +802,7 @@ export default function MatchPage() {
                 </div>
                 <div className="flex gap-1 flex-wrap">
                   {overBalls.map((b) => (
-                    <div key={b.seq} className={`${getBallClass(b)} w-7 h-7 text-xs`}>
-                      {getBallLabel(b)}
-                    </div>
+                    <div key={b.seq} className={`${getBallClass(b)} w-7 h-7 text-xs`}>{getBallLabel(b)}</div>
                   ))}
                 </div>
               </div>
@@ -725,8 +812,6 @@ export default function MatchPage() {
       </div>
     </div>
   );
-
-  // ── Momentum + insights (desktop left panel) ───────────────────────────────
 
   const MomentumPanel = (
     <div className="px-4 space-y-3">
@@ -776,7 +861,7 @@ export default function MatchPage() {
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--kb-bg)' }}>
 
-      {/* ── FULL-SCREEN FLASH OVERLAY ────────────────────────────────────────── */}
+      {/* ── FLASH OVERLAY ───────────────────────────────────────────────────── */}
       {scoreFlash && (
         <div
           className="fixed inset-0 z-[100] pointer-events-none flex items-center justify-center"
@@ -786,7 +871,6 @@ export default function MatchPage() {
               : scoreFlash === 'six'
               ? 'radial-gradient(ellipse at center, rgba(168,85,247,0.25) 0%, transparent 70%)'
               : 'radial-gradient(ellipse at center, rgba(64,128,255,0.2) 0%, transparent 70%)',
-            animation: 'fadeIn 0.1s ease-out',
           }}
         >
           <div
@@ -806,72 +890,77 @@ export default function MatchPage() {
         className="sticky top-0 z-50 border-b border-kb-border flex items-center justify-between px-4 h-12 shrink-0"
         style={{ background: 'rgba(6,9,26,0.95)', backdropFilter: 'blur(12px)' }}
       >
-        <Link
-          href="/"
-          className="font-black text-sm tracking-tight hover:opacity-80 transition-opacity"
-          style={{ color: 'var(--kb-text)' }}
-        >
+        <Link href="/" className="font-black text-sm tracking-tight hover:opacity-80 transition-opacity" style={{ color: 'var(--kb-text)' }}>
           KRIK<span style={{ color: 'var(--kb-green)' }}>BUZZ</span>
         </Link>
 
-        {/* WS status */}
+        {/* WS + online status */}
         <div className="flex items-center gap-1.5">
-          {isWsLive ? (
+          {!isOnline ? (
+            <span className="text-xs font-semibold text-amber-400 flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+              Offline
+            </span>
+          ) : isWsLive ? (
             <span className="live-badge gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-kb-green animate-live-pulse" />
               LIVE
-            </span>
-          ) : status === 'disconnected' ? (
-            <span className="text-xs font-semibold text-red-400 flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
-              Offline
             </span>
           ) : (
             <span className="text-xs font-semibold text-amber-400 flex items-center gap-1">
               <svg className="w-3 h-3 animate-spin" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
               </svg>
-              {wsStatusLabel}
+              {wsStatusLabel[status]}
             </span>
           )}
         </div>
 
-        {/* User — guard with mounted to avoid hydration mismatch */}
+        {/* User */}
         {!mounted ? (
           <div className="w-16 h-6 kb-skeleton rounded" />
         ) : user ? (
           <div className="flex items-center gap-2">
             <span className="text-xs text-kb-muted hidden sm:block">{user.name}</span>
             {user.role === 'admin' && (
-              <>
-                <Link href="/admin" className="py-1 px-2 text-xs rounded font-semibold bg-kb-blue/20 text-kb-blue hover:bg-kb-blue/30 transition-colors">
-                  Admin
-                </Link>
-                <button
-                  onClick={handleToggleSimulator}
-                  className={`py-1 px-2 text-xs rounded font-semibold transition-colors ${
-                    simRunning
-                      ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30'
-                      : 'bg-kb-green/20 text-kb-green hover:bg-kb-green/30'
-                  }`}
-                  title={simRunning ? 'Stop simulator' : 'Start simulator'}
-                >
-                  {simRunning ? '⏹ Stop' : '▶ Start'}
-                </button>
-              </>
+              <Link href="/admin" className="py-1 px-2 text-xs rounded font-semibold bg-kb-blue/20 text-kb-blue hover:bg-kb-blue/30 transition-colors">
+                Admin
+              </Link>
             )}
-            <button onClick={logout} className="btn-ghost py-1 px-2 text-xs">
-              Sign out
-            </button>
+            <button onClick={logout} className="btn-ghost py-1 px-2 text-xs">Sign out</button>
           </div>
         ) : (
-          <Link href="/login" className="text-xs font-semibold text-kb-green hover:underline">
-            Sign in
-          </Link>
+          <Link href="/login" className="text-xs font-semibold text-kb-green hover:underline">Sign in</Link>
         )}
       </header>
 
-      {/* ── INNINGS SUMMARY BANNER ─────────────────────────────────────────── */}
+      {/* ── OFFLINE BANNER ──────────────────────────────────────────────────── */}
+      {!isOnline && (
+        <div className="shrink-0 px-4 py-2 flex items-center gap-2 border-b border-amber-500/20 bg-amber-500/10 animate-slide-in">
+          <svg className="w-3.5 h-3.5 text-amber-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <p className="text-xs text-amber-300 font-medium">You&apos;re offline — showing last known scorecard</p>
+        </div>
+      )}
+
+      {/* ── NOTIFICATION PERMISSION PROMPT ──────────────────────────────────── */}
+      {mounted && notifPermission === 'default' && isOnline && (
+        <div className="shrink-0 px-4 py-2 flex items-center justify-between gap-3 border-b border-kb-border bg-kb-surface/80 animate-slide-in">
+          <div className="flex items-center gap-2">
+            <span className="text-sm">🔔</span>
+            <p className="text-xs text-kb-muted">Get notified when a wicket falls</p>
+          </div>
+          <button
+            onClick={() => Notification.requestPermission().then(setNotifPermission)}
+            className="text-xs font-semibold text-kb-green hover:underline shrink-0"
+          >
+            Enable
+          </button>
+        </div>
+      )}
+
+      {/* ── INNINGS SUMMARY BANNER ──────────────────────────────────────────── */}
       {inningsSummary && (
         <div className="shrink-0 px-4 py-3 border-b border-kb-border animate-slide-up"
           style={{ background: 'linear-gradient(90deg, rgba(64,128,255,0.12) 0%, rgba(22,199,132,0.08) 100%)' }}>
@@ -893,19 +982,10 @@ export default function MatchPage() {
       {/* ── SCORE HERO ──────────────────────────────────────────────────────── */}
       <section
         className="shrink-0 px-4 pt-5 pb-4 border-b border-kb-border relative overflow-hidden"
-        style={{
-          background: 'linear-gradient(180deg, rgba(22,199,132,0.06) 0%, var(--kb-bg) 100%)',
-        }}
+        style={{ background: 'linear-gradient(180deg, rgba(22,199,132,0.06) 0%, var(--kb-bg) 100%)' }}
       >
-        <div
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background: 'radial-gradient(ellipse 80% 60% at 50% -10%, rgba(22,199,132,0.08) 0%, transparent 70%)',
-          }}
-        />
-
+        <div className="absolute inset-0 pointer-events-none" style={{ background: 'radial-gradient(ellipse 80% 60% at 50% -10%, rgba(22,199,132,0.08) 0%, transparent 70%)' }} />
         <div className="relative">
-          {/* Match name + innings badge */}
           <div className="flex items-center justify-between mb-3">
             <p className="text-kb-muted text-xs font-medium">{match?.name || 'India vs Australia'}</p>
             <div className="flex items-center gap-2">
@@ -918,7 +998,6 @@ export default function MatchPage() {
             </div>
           </div>
 
-          {/* Score */}
           <div
             className={`font-black tabular-nums leading-none mb-1 transition-all duration-300 ${scoreColorClass}`}
             style={{ fontSize: 'clamp(52px, 12vw, 80px)', color: 'var(--kb-text)' }}
@@ -929,8 +1008,7 @@ export default function MatchPage() {
             <span className="text-kb-muted" style={{ fontSize: '0.5em' }}>/{score.wickets}</span>
           </div>
 
-          {/* Stats row */}
-          <div className="flex items-center gap-4 mb-4">
+          <div className="flex items-center gap-4 mb-3">
             <div className="kb-stat">
               <span className="kb-stat-val text-sm">{runRate.toFixed(2)}</span>
               <span className="kb-stat-label">Run rate</span>
@@ -949,11 +1027,10 @@ export default function MatchPage() {
             )}
           </div>
 
-          {/* Batters row */}
           {currentStriker && (
             <div className="flex items-center gap-3 mb-3">
               <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-kb-green tabular-nums">●</span>
+                <span className="text-xs font-semibold text-kb-green">●</span>
                 <span className="text-xs font-semibold text-kb-text">{currentStriker}</span>
                 <span className="text-[10px] text-kb-muted">striker</span>
               </div>
@@ -969,7 +1046,6 @@ export default function MatchPage() {
             </div>
           )}
 
-          {/* Current over strip */}
           {currentOverBalls.length > 0 && (
             <div>
               <p className="kb-section-label mb-1.5">This over</p>
@@ -985,11 +1061,7 @@ export default function MatchPage() {
                   </div>
                 ))}
                 {Array.from({ length: Math.max(0, 6 - currentOverBalls.length) }).map((_, i) => (
-                  <div
-                    key={`empty-${i}`}
-                    className="w-9 h-9 rounded-full border border-kb-border/50 border-dashed"
-                    aria-hidden="true"
-                  />
+                  <div key={`empty-${i}`} className="w-9 h-9 rounded-full border border-kb-border/50 border-dashed" aria-hidden="true" />
                 ))}
               </div>
             </div>
@@ -997,57 +1069,33 @@ export default function MatchPage() {
         </div>
       </section>
 
-      {/* ── BODY ──────────────────────────────────────────────────────────────── */}
+      {/* ── BODY ──────────────────────────────────────────────────────────── */}
 
-      {/* MOBILE layout */}
+      {/* MOBILE */}
       <div className="lg:hidden flex-1 min-h-0 overflow-hidden">
         <div className="h-full overflow-hidden">
-          {activeTab === 'feed' && (
-            <div className="h-full">{BallFeed}</div>
-          )}
-          {activeTab === 'chat' && (
-            <div className="h-full">{ChatPanel(chatRef)}</div>
-          )}
-          {activeTab === 'predict' && (
-            <div className="overflow-y-auto h-full">{PredictPanel}</div>
-          )}
-          {activeTab === 'ask' && (
-            <div className="h-full flex flex-col">{AskPanel}</div>
-          )}
-          {activeTab === 'leaderboard' && (
-            <div className="overflow-y-auto h-full">{LeaderboardPanel}</div>
-          )}
+          {activeTab === 'feed' && <div className="h-full">{BallFeed}</div>}
+          {activeTab === 'chat' && <div className="h-full">{ChatPanel(chatRef)}</div>}
+          {activeTab === 'predict' && <div className="overflow-y-auto h-full">{PredictPanel}</div>}
+          {activeTab === 'ask' && <div className="h-full flex flex-col">{AskPanel}</div>}
+          {activeTab === 'leaderboard' && <div className="overflow-y-auto h-full">{LeaderboardPanel}</div>}
         </div>
       </div>
 
-      {/* DESKTOP layout */}
-      <div
-        className="hidden lg:grid flex-1 min-h-0 overflow-hidden"
-        style={{ gridTemplateColumns: '260px 1fr 340px' }}
-      >
-        {/* Left: over history + pulse */}
+      {/* DESKTOP */}
+      <div className="hidden lg:grid flex-1 min-h-0 overflow-hidden" style={{ gridTemplateColumns: '260px 1fr 340px' }}>
         <aside className="h-full border-r border-kb-border overflow-y-auto py-4 space-y-5" style={{ background: 'var(--kb-surface)' }}>
           {OverHistory}
           {MomentumPanel}
           {InsightsPanel}
         </aside>
-
-        {/* Center: ball feed */}
         <main className="h-full overflow-hidden flex flex-col border-r border-kb-border">
           <div className="flex-1 overflow-hidden">{BallFeed}</div>
         </main>
-
-        {/* Right: panels */}
         <aside className="h-full flex flex-col overflow-hidden">
           <nav className="flex border-b border-kb-border shrink-0" role="tablist">
             {(['chat', 'predict', 'ask', 'leaderboard'] as RightPanel[]).map((p) => (
-              <button
-                key={p}
-                role="tab"
-                aria-selected={rightPanel === p}
-                onClick={() => setRightPanel(p)}
-                className={`kb-tab ${rightPanel === p ? 'kb-tab-active' : ''}`}
-              >
+              <button key={p} role="tab" aria-selected={rightPanel === p} onClick={() => setRightPanel(p)} className={`kb-tab ${rightPanel === p ? 'kb-tab-active' : ''}`}>
                 {p === 'chat' ? '💬' : p === 'predict' ? '🎯' : p === 'ask' ? '🤖' : '🏆'}
                 <span className="ml-1 capitalize text-[10px]">{p === 'leaderboard' ? 'Board' : p}</span>
               </button>
@@ -1066,39 +1114,14 @@ export default function MatchPage() {
       <nav className="lg:hidden kb-bottom-nav" role="navigation" aria-label="Main navigation">
         {(
           [
-            { tab: 'feed' as MobileTab, icon: (
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" />
-              </svg>
-            ), label: 'Feed' },
-            { tab: 'chat' as MobileTab, icon: (
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
-              </svg>
-            ), label: 'Chat' },
-            { tab: 'predict' as MobileTab, icon: (
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            ), label: 'Predict' },
-            { tab: 'ask' as MobileTab, icon: (
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" />
-              </svg>
-            ), label: 'Ask AI' },
-            { tab: 'leaderboard' as MobileTab, icon: (
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 01-.982-3.172M9.497 14.25a7.454 7.454 0 00.981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 007.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M7.73 9.728a6.726 6.726 0 002.748 1.35m8.272-6.842V4.5c0 2.108-.966 3.99-2.48 5.228m2.48-5.492a46.32 46.32 0 012.916.52 6.003 6.003 0 01-5.395 4.972m0 0a6.726 6.726 0 01-2.749 1.35m0 0a6.772 6.772 0 01-3.044 0" />
-              </svg>
-            ), label: 'Board' },
+            { tab: 'feed' as MobileTab, icon: (<svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25H12" /></svg>), label: 'Feed' },
+            { tab: 'chat' as MobileTab, icon: (<svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a5.969 5.969 0 01-.474-.065 4.48 4.48 0 00.978-2.025c.09-.457-.133-.901-.467-1.226C3.93 16.178 3 14.189 3 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" /></svg>), label: 'Chat' },
+            { tab: 'predict' as MobileTab, icon: (<svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>), label: 'Predict' },
+            { tab: 'ask' as MobileTab, icon: (<svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z" /></svg>), label: 'Ask AI' },
+            { tab: 'leaderboard' as MobileTab, icon: (<svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M16.5 18.75h-9m9 0a3 3 0 013 3h-15a3 3 0 013-3m9 0v-3.375c0-.621-.503-1.125-1.125-1.125h-.871M7.5 18.75v-3.375c0-.621.504-1.125 1.125-1.125h.872m5.007 0H9.497m5.007 0a7.454 7.454 0 01-.982-3.172M9.497 14.25a7.454 7.454 0 00.981-3.172M5.25 4.236c-.982.143-1.954.317-2.916.52A6.003 6.003 0 007.73 9.728M5.25 4.236V4.5c0 2.108.966 3.99 2.48 5.228M5.25 4.236V2.721C7.456 2.41 9.71 2.25 12 2.25c2.291 0 4.545.16 6.75.47v1.516M7.73 9.728a6.726 6.726 0 002.748 1.35m8.272-6.842V4.5c0 2.108-.966 3.99-2.48 5.228m2.48-5.492a46.32 46.32 0 012.916.52 6.003 6.003 0 01-5.395 4.972m0 0a6.726 6.726 0 01-2.749 1.35m0 0a6.772 6.772 0 01-3.044 0" /></svg>), label: 'Board' },
           ] as { tab: MobileTab; icon: React.ReactNode; label: string }[]
         ).map(({ tab, icon, label }) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`kb-nav-item ${activeTab === tab ? 'kb-nav-item-active' : ''}`}
-            aria-current={activeTab === tab ? 'page' : undefined}
-          >
+          <button key={tab} onClick={() => setActiveTab(tab)} className={`kb-nav-item ${activeTab === tab ? 'kb-nav-item-active' : ''}`} aria-current={activeTab === tab ? 'page' : undefined}>
             {icon}
             <span>{label}</span>
           </button>
